@@ -154,35 +154,5 @@ class DatabaseSeeder extends Seeder
                 ]
             );
         }
-
-        $logs = [
-            [$admin, 'LOGIN_SUCCESS', 'Admin berhasil login'],
-            [$lab1, 'CREATE_ITEM', 'Menambahkan perangkat simulasi'],
-            [$m1, 'CREATE_LOAN', 'Mengajukan peminjaman'],
-            [$lab1, 'APPROVE_LOAN', 'Menyetujui peminjaman'],
-            [$m2, 'LOGIN_FAILED', 'Simulasi login gagal'],
-        ];
-
-        foreach ($logs as $log) {
-    ActivityLog::create([
-        'user_id' => $log[0]->id,
-        'role' => $log[0]->role,
-        'action' => $log[1],
-        'ip_address' => '127.0.0.1',
-        'description' => $log[2],
-    ]);
-}
-
-ActivityLog::updateOrCreate(
-    [
-        'role' => 'guest',
-        'action' => 'LOGIN_FAILED',
-        'description' => 'Simulasi login gagal dari akun yang tidak dikenal.',
-    ],
-    [
-        'user_id' => null,
-        'ip_address' => '127.0.0.1',
-    ]
-);
     }
 }

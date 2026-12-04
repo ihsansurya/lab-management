@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Laboran;
 
+use App\Services\ActivityLogger;
 use App\Http\Controllers\Controller;
 use App\Models\Item;
 use App\Models\Loan;
@@ -10,15 +11,8 @@ use Illuminate\Validation\Rule;
 
 class ItemController extends Controller
 {
-    private function checkRole(): void
-    {
-        abort_unless(auth()->user()->role === 'laboran', 403);
-    }
-
     public function index()
     {
-        $this->checkRole();
-
         $items = Item::latest()->paginate(10);
 
         return view('laboran.items.index', compact('items'));
@@ -26,15 +20,11 @@ class ItemController extends Controller
 
     public function create()
     {
-        $this->checkRole();
-
         return view('laboran.items.form');
     }
 
     public function store(Request $request)
     {
-        $this->checkRole();
-
         $data = $request->validate([
             'code' => 'required|string|max:50|unique:items,code',
             'name' => 'required|string|max:255',
@@ -53,7 +43,9 @@ class ItemController extends Controller
                 ->withInput();
         }
 
-        Item::create($data);
+        $item = Item::create($data);
+
+        ActivityLogger::log('CREATE_ITEM', 'Tambah barang ' . $item->code);
 
         return redirect()
             ->route('laboran.items.index')
@@ -62,15 +54,11 @@ class ItemController extends Controller
 
     public function edit(Item $item)
     {
-        $this->checkRole();
-
         return view('laboran.items.form', compact('item'));
     }
 
     public function update(Request $request, Item $item)
     {
-        $this->checkRole();
-
         $data = $request->validate([
             'code' => [
                 'required',
@@ -96,6 +84,8 @@ class ItemController extends Controller
 
         $item->update($data);
 
+        ActivityLogger::log('UPDATE_ITEM', 'Ubah barang ' . $item->code);
+
         return redirect()
             ->route('laboran.items.index')
             ->with('success', 'Barang berhasil diperbarui.');
@@ -103,8 +93,6 @@ class ItemController extends Controller
 
     public function destroy(Item $item)
     {
-        $this->checkRole();
-
         if (Loan::where('item_id', $item->id)->exists()) {
             return back()->withErrors([
                 'item' => 'Barang tidak dapat dihapus karena memiliki riwayat peminjaman.',
@@ -112,6 +100,8 @@ class ItemController extends Controller
         }
 
         $item->delete();
+
+        ActivityLogger::log('DELETE_ITEM', 'Hapus barang ' . $item->code);
 
         return redirect()
             ->route('laboran.items.index')

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Services\ActivityLogger;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -11,15 +12,8 @@ use Illuminate\Database\QueryException;
 
 class UserController extends Controller
 {
-    private function checkRole(): void
-    {
-        abort_unless(auth()->user()->role === 'admin', 403);
-    }
-
     public function index()
     {
-        $this->checkRole();
-
         $users = User::latest()->paginate(10);
 
         return view('admin.users.index', compact('users'));
@@ -27,15 +21,11 @@ class UserController extends Controller
 
     public function create()
     {
-        $this->checkRole();
-
         return view('admin.users.form');
     }
 
     public function store(Request $request)
     {
-        $this->checkRole();
-
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'nim_nip' => 'nullable|string|max:255|unique:users,nim_nip',
@@ -44,13 +34,15 @@ class UserController extends Controller
             'password' => 'required|string|min:8|confirmed',
         ]);
 
-        User::create([
+        $newUser = User::create([
             'name' => $data['name'],
             'nim_nip' => $data['nim_nip'],
             'email' => $data['email'],
             'role' => $data['role'],
             'password' => Hash::make($data['password']),
         ]);
+
+        ActivityLogger::log('CREATE_USER', 'Buat akun ID ' . $newUser->id . ' (' . $newUser->email . ', role ' . $newUser->role . ')');
 
         return redirect()
             ->route('admin.users.index')
@@ -59,15 +51,11 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
-        $this->checkRole();
-
         return view('admin.users.form', compact('user'));
     }
 
     public function update(Request $request, User $user)
     {
-        $this->checkRole();
-
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'nim_nip' => [
@@ -86,6 +74,8 @@ class UserController extends Controller
             'password' => 'nullable|string|min:8|confirmed',
         ]);
 
+        $oldRole = $user->role;
+
         $user->name = $data['name'];
         $user->nim_nip = $data['nim_nip'];
         $user->email = $data['email'];
@@ -97,6 +87,8 @@ class UserController extends Controller
 
         $user->save();
 
+        ActivityLogger::log('UPDATE_USER', 'Ubah akun ID ' . $user->id . ($oldRole !== $user->role ? ' (role ' . $oldRole . ' -> ' . $user->role . ')' : ''));
+
         return redirect()
             ->route('admin.users.index')
             ->with('success', 'Akun berhasil diperbarui.');
@@ -104,8 +96,6 @@ class UserController extends Controller
 
     public function destroy(User $user)
     {
-        $this->checkRole();
-
         if ($user->id === auth()->id()) {
             return back()->withErrors([
                 'user' => 'Administrator tidak boleh menghapus akunnya sendiri.',
@@ -114,6 +104,7 @@ class UserController extends Controller
 
         try {
             $user->delete();
+            ActivityLogger::log('DELETE_USER', 'Hapus akun ID ' . $user->id . ' (' . $user->email . ')');
         } catch (QueryException $e) {
             return back()->withErrors([
                 'user' => 'Akun tidak dapat dihapus karena masih memiliki riwayat peminjaman.',

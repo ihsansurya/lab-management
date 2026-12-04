@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ActivityLogger;
 use App\Models\Item;
 use App\Models\Loan;
 use Illuminate\Http\Request;
@@ -9,15 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 class LoanController extends Controller
 {
-    private function checkRole(string $role): void
-    {
-        abort_unless(auth()->user()->role === $role, 403);
-    }
-
     public function laboranIndex()
     {
-        $this->checkRole('laboran');
-
         $loans = Loan::with(['user', 'item'])
             ->latest()
             ->paginate(10);
@@ -27,8 +21,6 @@ class LoanController extends Controller
 
     public function approve(Loan $loan)
     {
-        $this->checkRole('laboran');
-
         $result = DB::transaction(function () use ($loan) {
             $loan = Loan::whereKey($loan->id)
                 ->lockForUpdate()
@@ -65,13 +57,13 @@ class LoanController extends Controller
             ]);
         }
 
+        ActivityLogger::log('APPROVE_LOAN', 'Setujui peminjaman ID ' . $loan->id);
+
         return back()->with('success', 'Peminjaman berhasil disetujui.');
     }
 
     public function reject(Loan $loan)
     {
-        $this->checkRole('laboran');
-
         if ($loan->status !== 'pending') {
             return back()->withErrors([
                 'loan' => 'Peminjaman sudah diproses.',
@@ -83,13 +75,13 @@ class LoanController extends Controller
             'approved_by' => auth()->id(),
         ]);
 
+        ActivityLogger::log('REJECT_LOAN', 'Tolak peminjaman ID ' . $loan->id);
+
         return back()->with('success', 'Peminjaman berhasil ditolak.');
     }
 
     public function markReturned(Loan $loan)
     {
-        $this->checkRole('laboran');
-
         $result = DB::transaction(function () use ($loan) {
             $loan = Loan::whereKey($loan->id)
                 ->lockForUpdate()
@@ -118,13 +110,13 @@ class LoanController extends Controller
             ]);
         }
 
+        ActivityLogger::log('RETURN_LOAN', 'Pengembalian peminjaman ID ' . $loan->id);
+
         return back()->with('success', 'Barang berhasil dikembalikan.');
     }
 
     public function penggunaStore(Request $request)
     {
-        $this->checkRole('pengguna');
-
         $data = $request->validate([
             'item_id' => 'required|exists:items,id',
             'quantity' => 'required|integer|min:1',
@@ -144,7 +136,7 @@ class LoanController extends Controller
             ])->withInput();
         }
 
-        Loan::create([
+        $loan = Loan::create([
             'user_id' => auth()->id(),
             'item_id' => $data['item_id'],
             'quantity' => $data['quantity'],
@@ -154,6 +146,8 @@ class LoanController extends Controller
             'status' => 'pending',
         ]);
 
+        ActivityLogger::log('CREATE_LOAN', 'Ajukan peminjaman ID ' . $loan->id . ' (barang ID ' . $loan->item_id . ', jumlah ' . $loan->quantity . ')');
+
         return redirect()
             ->route('pengguna.loans')
             ->with('success', 'Pengajuan peminjaman berhasil dikirim.');
@@ -161,8 +155,6 @@ class LoanController extends Controller
 
     public function penggunaIndex()
     {
-        $this->checkRole('pengguna');
-
         $loans = Loan::with('item')
             ->where('user_id', auth()->id())
             ->latest()

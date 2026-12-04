@@ -40,7 +40,8 @@ Route::middleware('auth')->group(function () {
         ->name('dashboard');
 
     // ADMIN
-    Route::prefix('admin')
+    Route::middleware('role:admin')
+        ->prefix('admin')
         ->name('admin.')
         ->group(function () {
 
@@ -52,7 +53,8 @@ Route::middleware('auth')->group(function () {
         });
 
     // LABORAN
-    Route::prefix('laboran')
+    Route::middleware('role:laboran')
+        ->prefix('laboran')
         ->name('laboran.')
         ->group(function () {
 
@@ -83,7 +85,8 @@ Route::middleware('auth')->group(function () {
         });
 
     // PENGGUNA
-    Route::prefix('pengguna')
+    Route::middleware('role:pengguna')
+        ->prefix('pengguna')
         ->name('pengguna.')
         ->group(function () {
 

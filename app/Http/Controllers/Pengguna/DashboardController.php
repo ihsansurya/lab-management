@@ -10,8 +10,6 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        abort_unless(auth()->user()->role === 'pengguna', 403);
-
         return view('pengguna.dashboard', [
             'availableItems' => Item::where('available_stock', '>', 0)->count(),
             'myLoans' => Loan::where('user_id', auth()->id())->count(),
@@ -23,8 +21,6 @@ class DashboardController extends Controller
 
     public function catalog()
     {
-        abort_unless(auth()->user()->role === 'pengguna', 403);
-
         $items = Item::where('available_stock', '>', 0)
             ->whereNotIn('condition', ['rusak_berat', 'maintenance'])
             ->latest()
@@ -35,8 +31,6 @@ class DashboardController extends Controller
 
     public function schedules()
     {
-        abort_unless(auth()->user()->role === 'pengguna', 403);
-
         $schedules = \App\Models\LabSchedule::whereNotIn(
             'status',
             ['dibatalkan']
