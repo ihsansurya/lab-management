@@ -12,8 +12,6 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        abort_unless(auth()->user()->role === 'admin', 403);
-
         $totalUsers = User::count();
 
         $totalItems = Item::count();

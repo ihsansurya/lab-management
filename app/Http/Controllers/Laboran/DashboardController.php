@@ -10,8 +10,6 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        abort_unless(auth()->user()->role === 'laboran', 403);
-
         return view('laboran.dashboard', [
             'totalItems' => Item::count(),
             'availableItems' => Item::where('available_stock', '>', 0)->count(),
